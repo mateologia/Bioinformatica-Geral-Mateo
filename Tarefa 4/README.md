@@ -1,6 +1,6 @@
 # Projeto de Docking Molecular: Inibidores de PqsR (MvfR) em *Pseudomonas aeruginosa*
 
-Repositório destinado ao pipeline completo e reprodutível de modelagem estrutural e *redocking* molecular (Tarefa 4 da disciplina de Bioinformática Geral — BIO12023, UFRGS). O objetivo é validar protocolos computacionais no domínio de ligação a ligantes (LBD) do regulador transcricional **PqsR** (*MvfR*), avaliando o impacto das funções de escore (`vina` vs. `vinardo`), da flexibilidade torsional do ligante (`TORSDOF 0` vs. `TORSDOF 6`) e da flexibilidade de cadeia lateral do receptor (`Tyr258`) na recuperação da pose bioativa experimental.
+Repositório destinado ao pipeline completo e reprodutível de modelagem estrutural e *redocking* molecular. O objetivo foi validar os protocolos computacionais no domínio de ligação a ligantes (LBD) do regulador transcricional **PqsR** (*MvfR*), avaliando o impacto das funções de escore (`vina` vs. `vinardo`), da flexibilidade torsional do ligante (`TORSDOF 0` vs. `TORSDOF 6`) e da flexibilidade de cadeia lateral do receptor (`Tyr258`) na recuperação da pose bioativa experimental.
 
 ## 1. Metadados do Projeto
 
@@ -54,7 +54,7 @@ for score in vina vinardo; do
 done
 ```
 
-## 5. Cálculo de RMSD com Simetria Molecular e Consolidação Estatística
+## 5. Cálculo de RMSD com Simetria Molecular e Estatística
 
 Cálculo do **RMSD *in-place*** (sem alinhamento sobre o ligante, considerando apenas átomos pesados e simetria molecular via **`spyrmsd`**) e exportação de `todas_as_poses_rmsd.csv`, `resumo_condicoes.csv` e `ranking_recuperacao.csv`:
 
