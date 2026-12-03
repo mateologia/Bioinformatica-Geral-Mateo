@@ -1,31 +1,93 @@
-# Tarefa 4 — Investigação por Docking Molecular de Inibidores de PqsR (MvfR) em *Pseudomonas aeruginosa*
+# Projeto de Docking Molecular: Inibidores de PqsR (MvfR) em *Pseudomonas aeruginosa*
 
-Estudo computacional desenvolvido para a disciplina de **Bioinformática Geral (BIO12023)** — Biotecnologia, **UFRGS**.
+Repositório destinado ao pipeline completo e reprodutível de modelagem estrutural e *redocking* molecular (Tarefa 4 da disciplina de Bioinformática Geral — BIO12023, UFRGS). O objetivo é validar protocolos computacionais no domínio de ligação a ligantes (LBD) do regulador transcricional **PqsR** (*MvfR*), avaliando o impacto das funções de escore (`vina` vs. `vinardo`), da flexibilidade torsional do ligante (`TORSDOF 0` vs. `TORSDOF 6`) e da flexibilidade de cadeia lateral do receptor (`Tyr258`) na recuperação da pose bioativa experimental.
 
-## 1. Contextualização Biológica e Farmacológica
+## 1. Metadados do Projeto
 
-*Pseudomonas aeruginosa* é um patógeno oportunista Gram-negativo de alta relevância clínica devido à multirresistência antimicrobiana e à formação de biofilmes. O regulador transcricional **PqsR** (**MvfR**, UniProt: `Q9I4X3`) coordena o sistema de *quorum sensing* **PQS** (*Pseudomonas Quinolone Signal*) em resposta aos autoindutores **HHQ** e **PQS**, ativando o operon `pqsABCDE` (síntese de piocianina, ramnolipídios, liberação de **eDNA** na matriz do biofilme e formação de células persistentes). O bloqueio competitivo do domínio **LBD** de PqsR configura uma estratégia **antivirulência** ("desarmar sem matar").
+- **Base de Dados:** RCSB Protein Data Bank (`PDB 7QAV`, resolução **2,65 Å**, difração de raios X) e UniProt (`Q9I4X3`).
+- **Tipo de Dados:** Estrutura cristalográfica tridimensional de complexo proteína-ligante (domínio LBD de PqsR co-cristalizado com o antagonista não-covalente tiazol-aminopiridínico **`XBH`**).
+- **Organismo:** *Pseudomonas aeruginosa* (cepa de referência PAO1).
+- **Desenho Experimental:** 5 condições experimentais avaliadas em **5 repetições estocásticas independentes** cada (totalizando **25 execuções** e 250 modos conformacionais analisados): `vina_rigid`, `vina_flex`, `vinardo_rigid`, `vinardo_flex` e `flex_Tyr258` (`Tyr258` flexível + ligante flexível).
 
-| Classe Química | Compostos de Referência | Evidência Experimental | Referência (DOI) |
-| :--- | :--- | :--- | :--- |
-| **Tiazol-aminopiridinas** | **`XBH`** (`PDB 7QAV`) | Antagonista competitivo não-covalente do LBD de PqsR | Abdelsamie *et al.*, 2024 (`10.2139/ssrn.4789988`) |
-| **Benzamida-benzimidazóis** | **`M64`** (`CZG`, `PDB 6B8A`) | Antagonista competitivo; reduz HHQ/PQS, piocianina e células persistentes *in vivo* | Starkey *et al.*, 2014 (`10.1371/journal.ppat.1004321`); Kitao *et al.*, 2018 (`10.1128/mBio.02158-17`) |
-| **Quinazolinonas** | **`3-NH₂-7Cl-C9-QZN`** (`PDB 4JVI`) | Antagonista bioisostérico de HHQ/PQS; inibe repórter `pqsA` | Ilangovan *et al.*, 2013 (`10.1371/journal.ppat.1003508`) |
-| **Análogos 6-substituídos de HHQ** | `6-NO₂-HHQ`, `6-CF₃-HHQ` | Antagonistas *in vitro*, porém convertidos em agonistas *in vivo* via C3-hidroxilação por PqsH | Lu *et al.*, 2012/2014 (HIPS Saarbrücken) |
+## 2. Preparação do Ambiente e Aquisição de Dados
 
-## 2. Validação da Estrutura (`PDB 7QAV`) e Metodologia
+```bash
+conda env create -f environment.yml
+conda activate docking_env
+mkdir -p raw prep docking results scripts
 
-- **Estrutura:** `PDB 7QAV` (Cadeia A, resolução **2,65 Å**), livre de íons aditivos de cristalização, co-cristalizada com o inibidor não-covalente **`XBH`** (`TORSDOF 6`).
-- **Preparação (`scripts/01_prepare_structures.sh`):** Reconstrução de cadeias laterais e protonação (pH 7,4) via **PDBFixer** + **RDKit**; arquivos `.pdbqt` gerados no **Meeko 0.8.0** (*grid box* $20 \times 20 \times 20\text{ Å}$ centrada em `-34.782, -25.987, 2.779`).
-- **Redocking (`scripts/02_run_docking.sh`):** 5 repetições independentes no **AutoDock Vina 1.2.7** (`--exhaustiveness 32`, `--num_modes 10`) para 5 condições (`vina` vs. `vinardo`, ligante rígido vs. flexível e receptor com **`Tyr258`** flexível).
-- **RMSD (`scripts/03_analyze_results.py`):** Calculado *in-place* considerando átomos pesados e simetria molecular via **spyrmsd**.
+curl -fL "[https://files.rcsb.org/download/7QAV.pdb](https://files.rcsb.org/download/7QAV.pdb)" -o raw/7QAV.pdb
+curl -fL "[https://models.rcsb.org/v1/7QAV/ligand?auth_comp_id=XBH&auth_asym_id=A&auth_seq_id=401&encoding=sdf](https://models.rcsb.org/v1/7QAV/ligand?auth_comp_id=XBH&auth_asym_id=A&auth_seq_id=401&encoding=sdf)" \
+  -o prep/ligand_XBH_A_rcsb.sdf
+```
 
-## 3. Resultados Consolidados
+## 3. Saneamento Estrutural e Preparação dos Ficheiros PDBQT
 
-| Condição | Energia Top 1 (kcal/mol) | RMSD Top 1 (Å) | Menor RMSD Médio (Å) | Menor RMSD Absoluto (Å) | Melhor RMSD no Top 1 | Sucesso $\le 2{,}0\text{ Å}$ (Top 1 / Top 5 / Top 10) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Vina \| Lig. Rígido** | $-10{,}63 \pm 0{,}01$ | $0{,}61 \pm 0{,}01$ | $0{,}61 \pm 0{,}01$ | $0{,}60$ | `5/5` | `5/5 \| 5/5 \| 5/5` |
-| **Vina \| Lig. Flexível** | $-9{,}85 \pm 0{,}01$ | $1{,}47 \pm 0{,}02$ | $1{,}22 \pm 0{,}23$ | $0{,}94$ | `2/5` | `5/5 \| 5/5 \| 5/5` |
-| **Vinardo \| Lig. Rígido** | $-6{,}99 \pm 0{,}01$ | $0{,}66 \pm 0{,}00$ | $0{,}66 \pm 0{,}00$ | $0{,}66$ | `5/5` | `5/5 \| 5/5 \| 5/5` |
-| **Vinardo \| Lig. Flexível** | $-8{,}34 \pm 0{,}02$ | $1{,}39 \pm 0{,}04$ | $1{,}39 \pm 0{,}04$ | $1{,}35$ | `5/5` | `5/5 \| 5/5 \| 5/5` |
-| **Vina \| Lig. Flex + Tyr258 Flex** | $-9{,}80 \pm 0{,}01$ | $1{,}47 \pm 0{,}01$ | $1{,}46 \pm 0{,}01$ | $1{,}44$ | `4/5` | `5/5 \| 5/5 \| 5/5` |
+```bash
+pdbfixer prep/receptor_A_ter.pdb --add-atoms=all --ph=7.4 --output=prep/receptor_A_fixed.pdb
+
+mk_prepare_receptor.py -i prep/receptor_A_fixed.pdb -o prep/receptor_rigid -p -v \
+  --box_center -34.782 -25.987 2.779 --box_size 20 20 20
+
+mk_prepare_receptor.py -i prep/receptor_A_fixed.pdb -o prep/receptor_flex -p -v \
+  --box_center -34.782 -25.987 2.779 --box_size 20 20 20 -f A:258
+
+mk_prepare_ligand.py -i prep/ligand_crystal.sdf -o prep/ligand_flex.pdbqt
+mk_prepare_ligand.py -i prep/ligand_crystal.sdf -o prep/ligand_rigid.pdbqt \
+  --rigidify_bonds_smarts "[!#1]~[!#1]" --rigidify_bonds_indices 1 2
+```
+
+## 4. Execução do Redocking Estocástico (AutoDock Vina 1.2.7)
+
+```bash
+for score in vina vinardo; do
+  for lig in rigid flex; do
+    outdir="docking/${score}_${lig}"
+    mkdir -p "$outdir"
+    for rep in 1 2 3 4 5; do
+      vina --receptor prep/receptor_rigid.pdbqt --ligand "prep/ligand_${lig}.pdbqt" \
+           --config prep/receptor_rigid.box.txt --scoring "$score" --exhaustiveness 32 \
+           --num_modes 10 --energy_range 5 --out "${outdir}/rep_${rep}.pdbqt" > "${outdir}/rep_${rep}.log"
+      mk_export.py "${outdir}/rep_${rep}.pdbqt" -s "${outdir}/rep_${rep}.sdf"
+    done
+  done
+done
+```
+
+## 5. Cálculo de RMSD com Simetria Molecular e Consolidação Estatística
+
+Cálculo do **RMSD *in-place*** (sem alinhamento sobre o ligante, considerando apenas átomos pesados e simetria molecular via **`spyrmsd`**) e exportação de `todas_as_poses_rmsd.csv`, `resumo_condicoes.csv` e `ranking_recuperacao.csv`:
+
+```python
+import pandas as pd
+from rdkit import Chem
+from spyrmsd import molecule, rmsd
+
+ref_rdkit = Chem.SDMolSupplier("prep/ligand_crystal.sdf", removeHs=True)[0]
+ref_mol = molecule.Molecule.from_rdkit(ref_rdkit)
+
+sp_pose = molecule.Molecule.from_rdkit(pose_mol)
+val_rmsd = float(rmsd.symmrmsd(
+    ref_mol.coordinates, sp_pose.coordinates,
+    ref_mol.atomicnums, sp_pose.atomicnums,
+    ref_mol.adjacency_matrix, sp_pose.adjacency_matrix,
+))
+```
+
+## 6. Resultados Consolidados
+
+| Condição | Energia Top 1 (kcal/mol) | RMSD Top 1 (Å) | Menor RMSD Médio (Å) | Menor RMSD Absoluto (Å) | Rank Médio Melhor Pose | Melhor RMSD no Top 1 | Sucesso $\le 2{,}0\text{ Å}$ (Top 1 / Top 5 / Top 10) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Vina \| Lig. Rígido** | $-10{,}63 \pm 0{,}01$ | $0{,}61 \pm 0{,}01$ | $0{,}61 \pm 0{,}01$ | $0{,}60$ | `1.0` | `5/5` | `5/5 \| 5/5 \| 5/5` |
+| **Vina \| Lig. Flexível** | $-9{,}85 \pm 0{,}01$ | $1{,}47 \pm 0{,}02$ | $1{,}22 \pm 0{,}23$ | $0{,}94$ | `2.8` | `2/5` | `5/5 \| 5/5 \| 5/5` |
+| **Vinardo \| Lig. Rígido** | $-6{,}99 \pm 0{,}01$ | $0{,}66 \pm 0{,}00$ | $0{,}66 \pm 0{,}00$ | $0{,}66$ | `1.0` | `5/5` | `5/5 \| 5/5 \| 5/5` |
+| **Vinardo \| Lig. Flexível** | $-8{,}34 \pm 0{,}02$ | $1{,}39 \pm 0{,}04$ | $1{,}39 \pm 0{,}04$ | $1{,}35$ | `1.0` | `5/5` | `5/5 \| 5/5 \| 5/5` |
+| **Vina \| Lig. Flex + Tyr258 Flex** | $-9{,}80 \pm 0{,}01$ | $1{,}47 \pm 0{,}01$ | $1{,}46 \pm 0{,}01$ | $1{,}44$ | `1.2` | `4/5` | `5/5 \| 5/5 \| 5/5` |
+
+## 7. Visualizações e Renderizações 3D Geradas (`results/`)
+
+- `grafico1_ranking_recuperacao.png` — Frequência da pose de menor RMSD no Top 1, Top 5 e Top 10.
+- `grafico2_funnel_energia_rmsd.png` — *Funnel Plot* entre afinidade estimada (kcal/mol) e RMSD (Å).
+- `grafico3_comparacao_rmsd.png` — Boxplots comparando pose Top 1 vs. pose de menor RMSD por condição.
+- `fig3d_sobreposicao_melhor_pose.png` — Sobreposição 3D `XBH` cristalográfico vs. melhor pose ($\text{RMSD} = 0{,}602\text{ Å}$).
+- `fig3d_tyr258_flexivel.png` — Ajuste conformacional com `Tyr258` flexível ($\text{RMSD} = 1{,}443\text{ Å}$).
